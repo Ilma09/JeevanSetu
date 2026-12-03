@@ -23,3 +23,18 @@ export async function apiRequest(path, options = {}) {
   if (!response.ok) throw new Error(payload.error || 'Request failed.');
   return payload;
 }
+
+export async function getDiseases(search = '') {
+  const query = search
+    ? `?search=${encodeURIComponent(search)}`
+    : '';
+
+  return apiRequest(`/diseases${query}`);
+}
+export async function getSchemes(search = '') {
+  const query = search
+    ? `?search=${encodeURIComponent(search)}`
+    : ''
+
+  return apiRequest(`/schemes${query}`)
+}

@@ -22,41 +22,43 @@ enum ApplicationStatus {
 }
 
 model User {
-  id           String        @id @default(cuid())
-  name         String
-  email        String        @unique
-  passwordHash String
-  phone        String?
-  state        String?
-  district     String?
-  role         UserRole      @default(USER)
-  savedSchemes SavedScheme[]
-  applications SchemeApplication[]
-  createdAt    DateTime      @default(now())
-  updatedAt    DateTime      @updatedAt
+  id            String              @id @default(cuid())
+  name          String
+  email         String              @unique
+  passwordHash  String
+  phone         String?
+  state         String?
+  district      String?
+  role          UserRole            @default(USER)
+  savedSchemes  SavedScheme[]
+  applications  SchemeApplication[]
+  bloodDonor    BloodDonor?
+  bloodRequests BloodRequest[]
+  createdAt     DateTime            @default(now())
+  updatedAt     DateTime            @updatedAt
 }
 
 model Scheme {
-  id                String        @id @default(cuid())
-  slug              String        @unique
-  name              String
-  authority         String
-  category          String
-  summary           String
-  benefits          String
-  eligibility       Json
-  documents         Json
-  officialUrl       String
-  sourceUrl         String
-  sourceName        String
-  verifiedAt        DateTime
-  isVerified        Boolean       @default(false)
-  isActive          Boolean       @default(true)
-  state             String?
-  savedBy           SavedScheme[]
-  applications      SchemeApplication[]
-  createdAt         DateTime      @default(now())
-  updatedAt         DateTime      @updatedAt
+  id           String              @id @default(cuid())
+  slug         String              @unique
+  name         String
+  authority    String
+  category     String
+  summary      String
+  benefits     String
+  eligibility  Json
+  documents    Json
+  officialUrl  String
+  sourceUrl    String
+  sourceName   String
+  verifiedAt   DateTime
+  isVerified   Boolean             @default(false)
+  isActive     Boolean             @default(true)
+  state        String?
+  savedBy      SavedScheme[]
+  applications SchemeApplication[]
+  createdAt    DateTime            @default(now())
+  updatedAt    DateTime            @updatedAt
 
   @@index([category, isActive])
   @@index([name])
@@ -86,4 +88,71 @@ model SchemeApplication {
   updatedAt   DateTime          @updatedAt
 
   @@index([userId, status])
+}
+
+model Disease {
+  id                 String   @id @default(cuid())
+  conditionId        String   @unique
+  conditionName      String
+  category           String
+  symptoms           String   @db.Text
+  warningSigns       String   @db.Text
+  generalGuidance    String   @db.Text
+  careLevel          String
+  sourceName         String
+  sourceUrl          String
+  verificationStatus String
+  remark             String   @default("") @db.Text
+  isActive           Boolean  @default(true)
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  @@index([conditionName])
+  @@index([category])
+}
+enum BloodRequestStatus {
+  OPEN
+  FULFILLED
+  CANCELLED
+}
+
+model BloodDonor {
+  id          String   @id @default(cuid())
+  userId      String   @unique
+  bloodGroup  String
+  city        String
+  district    String
+  state       String
+  phone       String
+  isAvailable Boolean  @default(true)
+  isVerified  Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([bloodGroup, district, state])
+}
+
+model BloodRequest {
+  id           String             @id @default(cuid())
+  requesterId  String
+  bloodGroup   String
+  units        Int                @default(1)
+  hospitalName String
+  city         String
+  district     String
+  state        String
+  neededBy     DateTime
+  contactPhone String
+  notes        String?
+  status       BloodRequestStatus @default(OPEN)
+  isVerified   Boolean            @default(false)
+  createdAt    DateTime           @default(now())
+  updatedAt    DateTime           @updatedAt
+
+  requester User @relation(fields: [requesterId], references: [id], onDelete: Cascade)
+
+  @@index([bloodGroup, district, state, status])
+  @@index([requesterId])
 }
