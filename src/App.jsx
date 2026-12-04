@@ -15,6 +15,7 @@ import Notifications from './pages/Notifications.jsx'
 import Profile from './pages/Profile.jsx'
 import AuthPage from './pages/AuthPage.jsx'
 import AdminSchemes from './pages/AdminSchemes.jsx'
+import ResetPassword from './pages/ResetPassword.jsx'
 
 export default function App() {
   return <div className="flex min-h-screen bg-canvas">
@@ -34,7 +35,9 @@ export default function App() {
           <Route path="/notifications" element={<Notifications />} />
           <Route path="/profile" element={<Profile />} />
           <Route path="/login" element={<AuthPage />} />
+          <Route path="/reset-password" element={<ResetPassword />} />
           <Route path="/admin/schemes" element={<AdminSchemes />} />
+          
         </Routes>
       </main>
       <MobileNav />

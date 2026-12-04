@@ -13,7 +13,9 @@ import {
   ShieldCheck,
   ChevronRight,
   HeartPulse,
-  RefreshCw
+  RefreshCw,
+  Trash2,
+  ClipboardList
 } from 'lucide-react'
 
 import SectionHeader from '../components/common/SectionHeader.jsx'
@@ -104,6 +106,7 @@ export default function Dashboard() {
 
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  const [deletingApplicationId, setDeletingApplicationId] = useState(null)
 
   useEffect(() => {
     if (authLoading) return
@@ -150,6 +153,32 @@ export default function Dashboard() {
       cancelled = true
     }
   }, [user?.id, authLoading])
+
+  async function deleteDraftApplication(applicationId) {
+    const confirmed = window.confirm(
+      'Are you sure you want to delete this draft application? This action cannot be undone.'
+    )
+
+    if (!confirmed) return
+
+    setError('')
+
+    try {
+      setDeletingApplicationId(applicationId)
+
+      await apiRequest(`/schemes/applications/${applicationId}`, {
+        method: 'DELETE'
+      })
+
+      setApplications((previous) =>
+        previous.filter((application) => application.id !== applicationId)
+      )
+    } catch (err) {
+      setError(err.message || 'Unable to delete draft application.')
+    } finally {
+      setDeletingApplicationId(null)
+    }
+  }
 
   const approvedApplications = applications.filter(
     (application) => application.status === 'APPROVED'
@@ -238,7 +267,7 @@ export default function Dashboard() {
 
       {error && (
         <div className="card border border-red-200 bg-red-50 p-4 text-sm text-red-700">
-          <p className="font-semibold">Unable to load some dashboard information.</p>
+          <p className="font-semibold">Unable to complete the operation.</p>
           <p className="mt-1">{error}</p>
           <button
             onClick={() => window.location.reload()}
@@ -354,20 +383,43 @@ export default function Dashboard() {
                 {applications.slice(0, 4).map((application) => (
                   <div
                     key={application.id}
-                    className="flex items-center justify-between gap-3 border-b border-gray-100 pb-3 last:border-0 last:pb-0"
+                    className="flex flex-col gap-3 border-b border-gray-100 pb-3 last:border-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between"
                   >
                     <div className="min-w-0">
                       <p className="truncate text-sm font-medium text-ink">
                         {application.scheme?.name || 'Government scheme'}
                       </p>
+
+                      {application.referenceNo && (
+                        <p className="mt-1 flex items-center gap-1 text-xs text-teal-600">
+                          <ClipboardList size={12} />
+                          {application.referenceNo}
+                        </p>
+                      )}
+
                       <p className="mt-1 text-xs text-ink/45">
                         Updated {new Date(application.updatedAt).toLocaleDateString('en-IN')}
                       </p>
                     </div>
 
-                    <span className="shrink-0 rounded-full bg-indigo-50 px-2.5 py-1 text-xs font-semibold text-indigo-700">
-                      {application.status.replaceAll('_', ' ')}
-                    </span>
+                    <div className="flex shrink-0 items-center justify-between gap-3 sm:flex-col sm:items-end">
+                      <span className="rounded-full bg-indigo-50 px-2.5 py-1 text-xs font-semibold text-indigo-700">
+                        {application.status.replaceAll('_', ' ')}
+                      </span>
+
+                      {application.status === 'DRAFT' && (
+                        <button
+                          onClick={() => deleteDraftApplication(application.id)}
+                          disabled={deletingApplicationId === application.id}
+                          className="inline-flex items-center gap-1 text-xs font-semibold text-red-600 transition hover:text-red-800 disabled:cursor-not-allowed disabled:opacity-50"
+                        >
+                          <Trash2 size={13} />
+                          {deletingApplicationId === application.id
+                            ? 'Deleting...'
+                            : 'Delete Draft'}
+                        </button>
+                      )}
+                    </div>
                   </div>
                 ))}
               </div>

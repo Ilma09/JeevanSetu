@@ -22,6 +22,7 @@
     "helmet": "^8.0.0",
     "jeevansetu": "file:..",
     "jsonwebtoken": "^9.0.2",
+    "nodemailer": "^10.6.3",
     "xlsx": "^0.18.5"
   },
   "devDependencies": {

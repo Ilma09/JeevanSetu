@@ -22,20 +22,21 @@ enum ApplicationStatus {
 }
 
 model User {
-  id            String              @id @default(cuid())
-  name          String
-  email         String              @unique
-  passwordHash  String
-  phone         String?
-  state         String?
-  district      String?
-  role          UserRole            @default(USER)
-  savedSchemes  SavedScheme[]
-  applications  SchemeApplication[]
-  bloodDonor    BloodDonor?
-  bloodRequests BloodRequest[]
-  createdAt     DateTime            @default(now())
-  updatedAt     DateTime            @updatedAt
+  id                  String               @id @default(cuid())
+  name                String
+  email               String               @unique
+  passwordHash        String
+  phone               String?
+  state               String?
+  district            String?
+  role                UserRole             @default(USER)
+  savedSchemes        SavedScheme[]
+  applications        SchemeApplication[]
+  bloodDonor          BloodDonor?
+  bloodRequests       BloodRequest[]
+  passwordResetTokens PasswordResetToken[]
+  createdAt           DateTime             @default(now())
+  updatedAt           DateTime             @updatedAt
 }
 
 model Scheme {
@@ -110,6 +111,7 @@ model Disease {
   @@index([conditionName])
   @@index([category])
 }
+
 enum BloodRequestStatus {
   OPEN
   FULFILLED
@@ -155,4 +157,51 @@ model BloodRequest {
 
   @@index([bloodGroup, district, state, status])
   @@index([requesterId])
+}
+
+model PasswordResetToken {
+  id        String    @id @default(cuid())
+  userId    String
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+model HealthcareFacility {
+  id         String  @id @default(cuid())
+  externalId String? @unique
+
+  name         String
+  facilityType String
+  ownership    String @default("UNKNOWN")
+
+  state    String
+  district String
+  city     String?
+  address  String?
+  pincode  String?
+  phone    String?
+  website  String?
+
+  latitude  Float?
+  longitude Float?
+
+  sourceName String
+  sourceUrl  String?
+  isVerified Boolean @default(false)
+  isActive   Boolean @default(true)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([state, district])
+  @@index([facilityType, state])
+  @@index([name])
+  @@index([latitude, longitude])
 }

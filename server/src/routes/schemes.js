@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { body, param, validationResult } from 'express-validator';
 import { prisma } from '../db.js';
 import { requireAuth, requireAdmin } from '../middleware/auth.js';
-
+import { randomBytes } from 'node:crypto';
 const router = Router();
 const validate = (req, res, next) => {
   const errors = validationResult(req);
@@ -63,23 +63,148 @@ router.delete('/:id/save', requireAuth, async (req, res, next) => {
   } catch (error) { next(error); }
 });
 
-router.post('/:id/applications', requireAuth, body('notes').optional().isString().isLength({ max: 1000 }), validate, async (req, res, next) => {
-  try {
-    const scheme = await prisma.scheme.findFirst({ where: { OR: [{ id: req.params.id }, { slug: req.params.id }], isActive: true } });
-    if (!scheme) return res.status(404).json({ error: 'Scheme not found.' });
-    const application = await prisma.schemeApplication.create({ data: { userId: req.auth.sub, schemeId: scheme.id, notes: req.body.notes || null }, include: { scheme: true } });
-    res.status(201).json({ application });
-  } catch (error) { next(error); }
-});
 
-router.patch('/applications/:applicationId', requireAuth, param('applicationId').notEmpty(), body('status').isIn(['DRAFT', 'SUBMITTED', 'UNDER_REVIEW', 'APPROVED', 'REJECTED', 'WITHDRAWN']), validate, async (req, res, next) => {
-  try {
-    const application = await prisma.schemeApplication.findFirst({ where: { id: req.params.applicationId, userId: req.auth.sub } });
-    if (!application) return res.status(404).json({ error: 'Application not found.' });
-    const updated = await prisma.schemeApplication.update({ where: { id: application.id }, data: { status: req.body.status }, include: { scheme: true } });
-    res.json({ application: updated });
-  } catch (error) { next(error); }
-});
+router.post(
+  '/:id/applications',
+  requireAuth,
+  param('id').notEmpty(),
+  body('notes').optional().isString().isLength({ max: 1000 }),
+  validate,
+  async (req, res, next) => {
+    try {
+      const scheme = await prisma.scheme.findFirst({
+        where: {
+          OR: [
+            { id: req.params.id },
+            { slug: req.params.id }
+          ],
+          isActive: true
+        }
+      });
+
+      if (!scheme) {
+        return res.status(404).json({
+          error: 'Scheme not found.'
+        });
+      }
+
+      const date = new Date()
+        .toISOString()
+        .slice(0, 10)
+        .replaceAll('-', '');
+
+      const referenceNo =
+        `JS-${date}-${randomBytes(4).toString('hex').toUpperCase()}`;
+
+      const application = await prisma.schemeApplication.create({
+        data: {
+          userId: req.auth.sub,
+          schemeId: scheme.id,
+          notes: req.body.notes || null,
+          referenceNo
+        },
+        include: {
+          scheme: true
+        }
+      });
+
+      res.status(201).json({ application });
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
+
+
+router.patch(
+  '/applications/:applicationId',
+  requireAuth,
+  param('applicationId').notEmpty(),
+  body('status').isIn(['SUBMITTED', 'WITHDRAWN']),
+  validate,
+  async (req, res, next) => {
+    try {
+      const application = await prisma.schemeApplication.findFirst({
+        where: {
+          id: req.params.applicationId,
+          userId: req.auth.sub
+        }
+      });
+
+      if (!application) {
+        return res.status(404).json({
+          error: 'Application not found.'
+        });
+      }
+
+      const allowedTransitions = {
+        DRAFT: ['SUBMITTED', 'WITHDRAWN'],
+        SUBMITTED: ['WITHDRAWN'],
+        UNDER_REVIEW: ['WITHDRAWN']
+      };
+
+      const allowedStatuses =
+        allowedTransitions[application.status] || [];
+
+      if (!allowedStatuses.includes(req.body.status)) {
+        return res.status(400).json({
+          error: `Cannot change application status from ${application.status} to ${req.body.status}.`
+        });
+      }
+
+      const updated = await prisma.schemeApplication.update({
+        where: { id: application.id },
+        data: { status: req.body.status },
+        include: { scheme: true }
+      });
+
+      res.json({ application: updated });
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
+router.delete(
+  '/applications/:applicationId',
+  requireAuth,
+  param('applicationId').notEmpty(),
+  validate,
+  async (req, res, next) => {
+    try {
+      const application = await prisma.schemeApplication.findFirst({
+        where: {
+          id: req.params.applicationId,
+          userId: req.auth.sub
+        }
+      });
+
+      if (!application) {
+        return res.status(404).json({
+          error: 'Application not found.'
+        });
+      }
+
+      if (application.status !== 'DRAFT') {
+        return res.status(400).json({
+          error: 'Only draft applications can be deleted. Withdraw submitted applications instead.'
+        });
+      }
+
+      await prisma.schemeApplication.delete({
+        where: { id: application.id }
+      });
+
+      res.json({
+        message: 'Draft application deleted successfully.'
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
 
 router.post('/', requireAuth, requireAdmin, [
   body('slug').trim().isSlug(),

@@ -29,12 +29,9 @@ const phoneValidator = (field) =>
     .matches(/^[6-9]\d{9}$/)
     .withMessage('Enter a valid 10-digit Indian mobile number.');
 
-
-// --------------------------------------------------
 // GET /api/blood/requests
-// Public: Browse open blood requests.
-// Phone numbers are never exposed in this listing.
-// --------------------------------------------------
+// Public: Browse verified, non-expired blood requests.
+// Contact phone numbers are never exposed.
 
 router.get(
   '/requests',
@@ -48,12 +45,31 @@ router.get(
       const { bloodGroup, district, state, status } = req.query;
 
       const where = {
-        status: status || 'OPEN'
+        status: status || 'OPEN',
+        isVerified: true
       };
 
+      if (!status || status === 'OPEN') {
+        where.neededBy = {
+          gte: new Date()
+        };
+      }
+
       if (bloodGroup) where.bloodGroup = bloodGroup;
-      if (district) where.district = { contains: district, mode: 'insensitive' };
-      if (state) where.state = { contains: state, mode: 'insensitive' };
+
+      if (district) {
+        where.district = {
+          contains: district,
+          mode: 'insensitive'
+        };
+      }
+
+      if (state) {
+        where.state = {
+          contains: state,
+          mode: 'insensitive'
+        };
+      }
 
       const requests = await prisma.bloodRequest.findMany({
         where,
@@ -66,7 +82,6 @@ router.get(
           district: true,
           state: true,
           neededBy: true,
-          notes: true,
           status: true,
           isVerified: true,
           createdAt: true
@@ -88,11 +103,8 @@ router.get(
   }
 );
 
-
-// --------------------------------------------------
 // POST /api/blood/requests
 // Protected: Create a blood request.
-// --------------------------------------------------
 
 router.post(
   '/requests',
@@ -121,6 +133,14 @@ router.post(
         notes
       } = req.body;
 
+      const neededByDate = new Date(neededBy);
+
+      if (Number.isNaN(neededByDate.getTime()) || neededByDate <= new Date()) {
+        return res.status(400).json({
+          error: 'The required date must be in the future.'
+        });
+      }
+
       const request = await prisma.bloodRequest.create({
         data: {
           requesterId: req.auth.sub,
@@ -130,7 +150,7 @@ router.post(
           city,
           district,
           state,
-          neededBy: new Date(neededBy),
+          neededBy: neededByDate,
           contactPhone,
           notes: notes || null
         },
@@ -159,11 +179,8 @@ router.post(
   }
 );
 
-
-// --------------------------------------------------
 // GET /api/blood/my-requests
 // Protected: View the logged-in user's requests.
-// --------------------------------------------------
 
 router.get('/my-requests', requireAuth, async (req, res, next) => {
   try {
@@ -185,11 +202,8 @@ router.get('/my-requests', requireAuth, async (req, res, next) => {
   }
 });
 
-
-// --------------------------------------------------
 // PATCH /api/blood/requests/:id/status
 // Protected: Only the request owner can update status.
-// --------------------------------------------------
 
 router.patch(
   '/requests/:id/status',
@@ -230,11 +244,8 @@ router.patch(
   }
 );
 
-
-// --------------------------------------------------
 // GET /api/blood/donor
 // Protected: View the logged-in user's donor profile.
-// --------------------------------------------------
 
 router.get('/donor', requireAuth, async (req, res, next) => {
   try {
@@ -250,11 +261,8 @@ router.get('/donor', requireAuth, async (req, res, next) => {
   }
 });
 
-
-// --------------------------------------------------
 // PUT /api/blood/donor
 // Protected: Register or update donor profile.
-// --------------------------------------------------
 
 router.put(
   '/donor',
@@ -306,11 +314,8 @@ router.put(
   }
 );
 
-
-// --------------------------------------------------
 // PATCH /api/blood/donor/availability
 // Protected: Change donor availability.
-// --------------------------------------------------
 
 router.patch(
   '/donor/availability',
@@ -351,4 +356,3 @@ router.patch(
 );
 
 export default router;
-
